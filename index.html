@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>My Budget Ledger</title>
+<meta name="description" content="Plan your weekly spend, track money in and out, and watch your savings grow.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#B8862F">
+<meta name="background-color" content="#FBF7EE">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="icon" href="icons/favicon-16.png" sizes="16x16">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ledger">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+:root{
+  --paper:#FBF7EE;
+  --paper-line:#E6DCC2;
+  --card:#FFFFFF;
+  --ink:#27241D;
+  --ink-soft:#6B6354;
+  --border:#E1D6B8;
+  --gold:#B8862F;
+  --gold-soft:#EFE0BC;
+  --green:#2E6B4F;
+  --green-bg:#E5F1EA;
+  --red:#A23B2B;
+  --red-bg:#F8E7E2;
+  --shadow: 0 1px 2px rgba(39,36,29,.06), 0 6px 16px rgba(39,36,29,.06);
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font-family:system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;
+  font-size:15px;
+  line-height:1.45;
+  min-height:100vh;
+}
+h1,h2,h3{
+  font-family:Georgia,'Times New Roman',serif;
+  margin:0 0 4px 0;
+  font-weight:600;
+  color:var(--ink);
+}
+.mono{font-family:'SF Mono',Consolas,monospace;}
+a{color:var(--gold);}
+button{font-family:inherit;}
+
+/* ---------- layout shell ---------- */
+.wrap{max-width:980px;margin:0 auto;padding:18px 18px 60px;}
+
+#storageBanner{
+  display:none;
+  background:#FCEFC7;
+  border:1px solid #E6C766;
+  color:#5C4A14;
+  padding:10px 14px;
+  border-radius:10px;
+  font-size:13.5px;
+  margin-bottom:14px;
+}
+#saveErrorBanner{
+  display:none;
+  background:var(--red-bg);
+  border:1px solid var(--red);
+  color:var(--red);
+  padding:10px 14px;
+  border-radius:10px;
+  font-size:13.5px;
+  margin-bottom:14px;
+}
+
+/* ---------- header ---------- */
+header.app{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:16px;
+  flex-wrap:wrap;
+  padding-bottom:16px;
+}
+.brand{display:flex;align-items:center;gap:10px;}
+.brand h1{font-size:24px;letter-spacing:.2px;}
+.brand .sub{color:var(--ink-soft);font-size:12.5px;margin-top:1px;}
+
+.balancePill{
+  text-align:right;
+  min-width:200px;
+}
+.balancePill .label{font-size:11.5px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.06em;}
+.balancePill .amount{
+  font-family:Consolas,monospace;
+  font-weight:600;
+  font-size:28px;
+  padding:2px 0;
+}
+.balancePill .amount.pos{color:var(--green);}
+.balancePill .amount.neg{color:var(--red);}
+.balancePill .saved-at{font-size:11px;color:var(--ink-soft);}
+
+.dataActions{display:flex;gap:8px;margin-top:8px;justify-content:flex-end;flex-wrap:wrap;}
+.dataActions button{
+  background:transparent;border:1px solid var(--border);color:var(--ink-soft);
+  font-size:12px;padding:5px 10px;border-radius:7px;cursor:pointer;
+}
+.dataActions button:hover{border-color:var(--gold);color:var(--gold);}
+
+/* ---------- tabs ---------- */
+nav.tabs{
+  display:flex;
+  gap:4px;
+  border-bottom:2px solid var(--border);
+  margin-bottom:20px;
+  overflow-x:auto;
+}
+nav.tabs button{
+  background:#F1E9D4;
+  border:1px solid var(--border);
+  border-bottom:none;
+  color:var(--ink-soft);
+  font-weight:600;
+  font-size:13.5px;
+  padding:10px 16px;
+  border-radius:10px 10px 0 0;
+  cursor:pointer;
+  position:relative;
+  top:2px;
+  white-space:nowrap;
+}
+nav.tabs button.active{
+  background:var(--card);
+  color:var(--ink);
+  border-color:var(--border);
+  box-shadow:0 -2px 0 var(--gold) inset;
+  top:0;
+}
+
+section.tab{display:none;}
+section.tab.active{display:block;}
+
+/* ---------- cards ---------- */
+.card{
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:18px 20px;
+  margin-bottom:18px;
+  box-shadow:var(--shadow);
+}
+.card h2{font-size:17px;}
+.card .hint{color:var(--ink-soft);font-size:12.5px;margin-bottom:14px;}
+
+.ledgerLines{
+  background-image:repeating-linear-gradient(to bottom, transparent 0, transparent 30px, var(--paper-line) 31px);
+  border-radius:10px;
+}
+
+.statRow{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:6px;}
+.statCard{
+  flex:1;
+  min-width:140px;
+  background:var(--paper);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:12px 14px;
+}
+.statCard .label{font-size:11.5px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;}
+.statCard .val{font-family:Consolas,monospace;font-weight:600;font-size:19px;}
+.statCard .val.green{color:var(--green);}
+.statCard .val.red{color:var(--red);}
+
+/* ---------- tables ---------- */
+table{width:100%;border-collapse:collapse;font-size:14px;}
+th{
+  text-align:left;
+  font-size:11.5px;
+  text-transform:uppercase;
+  letter-spacing:.04em;
+  color:var(--ink-soft);
+  border-bottom:1px solid var(--border);
+  padding:8px 8px;
+}
+td{padding:8px 8px;border-bottom:1px solid var(--paper-line);vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+td.num,th.num{text-align:right;font-family:Consolas,monospace;}
+.tfoot td{font-weight:700;border-top:2px solid var(--border);border-bottom:none;}
+.green-text{color:var(--green);}
+.red-text{color:var(--red);}
+
+.tableScroll{overflow-x:auto;}
+
+/* ---------- badges ---------- */
+.badge{
+  display:inline-block;
+  font-size:11px;
+  font-weight:600;
+  padding:2px 8px;
+  border-radius:99px;
+  text-transform:uppercase;
+  letter-spacing:.03em;
+}
+.badge.in{background:var(--green-bg);color:var(--green);}
+.badge.out{background:var(--red-bg);color:var(--red);}
+.badge.cash{background:var(--gold-soft);color:#7A5A14;}
+.badge.home{background:#E2EAF0;color:#3C5870;}
+.badge.none{background:#EFEAE0;color:var(--ink-soft);}
+
+/* ---------- forms ---------- */
+.formGrid{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:8px;}
+.field{display:flex;flex-direction:column;gap:4px;}
+.field label{font-size:11.5px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.04em;}
+input,select{
+  font-family:inherit;
+  font-size:14px;
+  padding:7px 9px;
+  border:1px solid var(--border);
+  border-radius:8px;
+  background:#fff;
+  color:var(--ink);
+}
+input:focus,select:focus,button:focus{outline:2px solid var(--gold);outline-offset:1px;}
+input[type=number]{width:110px;}
+input[type=date]{width:150px;}
+input.txNote{width:220px;}
+input.itemName{width:160px;}
+input.itemUnit{width:90px;}
+input.itemCost{width:90px;}
+
+.btn{
+  background:var(--ink);
+  color:#fff;
+  border:none;
+  padding:8px 16px;
+  border-radius:8px;
+  font-weight:600;
+  font-size:13.5px;
+  cursor:pointer;
+}
+.btn:hover{background:#000;}
+.btn.secondary{background:transparent;color:var(--ink-soft);border:1px solid var(--border);}
+.btn.secondary:hover{border-color:var(--ink-soft);color:var(--ink);}
+.btn.danger{background:var(--red);}
+.btn.small{padding:5px 10px;font-size:12px;border-radius:7px;}
+
+.iconBtn{
+  background:transparent;border:1px solid var(--border);color:var(--ink-soft);
+  width:28px;height:28px;border-radius:7px;cursor:pointer;font-size:13px;line-height:1;
+}
+.iconBtn:hover{border-color:var(--red);color:var(--red);}
+.iconBtn.edit:hover{border-color:var(--gold);color:var(--gold);}
+
+#formError{color:var(--red);font-size:12.5px;min-height:16px;}
+
+.filterRow{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;align-items:end;}
+
+/* ---------- monthly cards ---------- */
+.monthCard{margin-bottom:16px;}
+.monthCard h3{font-size:15px;display:flex;justify-content:space-between;align-items:baseline;}
+.monthCard h3 .net{font-family:Consolas,monospace;font-size:14px;}
+
+.emptyState{
+  text-align:center;
+  color:var(--ink-soft);
+  padding:30px 10px;
+  font-size:13.5px;
+}
+
+footer{
+  text-align:center;
+  color:var(--ink-soft);
+  font-size:12px;
+  padding-top:10px;
+}
+
+.coin{display:inline-block;vertical-align:-7px;}
+
+@media (max-width:640px){
+  .balancePill{text-align:left;min-width:0;}
+  header.app{flex-direction:column;}
+  .dataActions{justify-content:flex-start;}
+  input.txNote{width:100%;}
+  .formGrid{width:100%;}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div id="storageBanner"></div>
+  <div id="saveErrorBanner"></div>
+
+  <header class="app">
+    <div class="brand">
+      <svg class="coin" width="34" height="34" viewBox="0 0 34 34" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="13" cy="21" r="10" fill="#EFE0BC" stroke="#B8862F" stroke-width="1.5"/>
+        <circle cx="20" cy="12" r="10" fill="#FBF7EE" stroke="#B8862F" stroke-width="1.5"/>
+        <path d="M16 12c0-2.2 1.8-4 4-4s4 1.8 4 4-1.8 4-4 4-4-1.8-4-4z" fill="none" stroke="#B8862F" stroke-width="1"/>
+      </svg>
+      <div>
+        <h1>My Budget Ledger</h1>
+        <div class="sub">Plan it, track it, watch it grow.</div>
+      </div>
+    </div>
+    <div>
+      <div class="balancePill">
+        <div class="label">Total saved</div>
+        <div class="amount" id="headerBalance">R0.00</div>
+        <div class="saved-at" id="savedAt">&nbsp;</div>
+      </div>
+      <div class="dataActions">
+        <button id="btnExport" title="Download a backup of all your data">Export backup</button>
+        <button id="btnImportTrigger" title="Restore from a backup file">Import backup</button>
+        <input type="file" id="fileImport" accept="application/json" style="display:none;">
+        <button id="btnClear" title="Erase everything and start fresh">Clear all data</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button data-tab="dashboard" class="active">Dashboard</button>
+    <button data-tab="weekly">Weekly Plan</button>
+    <button data-tab="monthly">Monthly Overview</button>
+    <button data-tab="audit">Audit Trail</button>
+  </nav>
+
+  <!-- ================= DASHBOARD ================= -->
+  <section class="tab active" id="tab-dashboard">
+    <div class="card">
+      <h2>Where you stand</h2>
+      <div class="hint">Your total saved is every rand that's come in, minus every rand that's gone out, across your whole history.</div>
+      <div class="statRow" id="dashStats"></div>
+    </div>
+    <div class="card">
+      <h2>Net by month</h2>
+      <div class="hint">Green bars are months you came out ahead. Red bars are months you spent more than you earned.</div>
+      <div id="monthlyChart"></div>
+    </div>
+  </section>
+
+  <!-- ================= WEEKLY PLAN ================= -->
+  <section class="tab" id="tab-weekly">
+    <div class="card">
+      <h2>Weekly shopping list</h2>
+      <div class="hint">What it costs to buy everything on this list fresh, this week, at full price.</div>
+      <div class="tableScroll">
+        <table id="tableA">
+          <thead><tr><th>Item</th><th>Unit</th><th class="num">Cost</th><th></th></tr></thead>
+          <tbody id="tableABody"></tbody>
+          <tfoot><tr class="tfoot"><td colspan="2">Full weekly shop</td><td class="num" id="totalA">R0.00</td><td></td></tr></tfoot>
+        </table>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn secondary small" id="addRowA">+ Add item</button>
+        <button class="btn small" id="logFullShop">Log this as an expense today</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Realistic weekly budget</h2>
+      <div class="hint">Some things last for weeks or are made at home, so they don't cost cash every week. This is what you actually need in hand this week. <span class="badge cash">cash</span> counts toward the total below, <span class="badge home">home</span> is stocked already, <span class="badge none">—</span> is optional and not counted.</div>
+      <div class="tableScroll">
+        <table id="tableB">
+          <thead><tr><th>Item</th><th>Unit</th><th class="num">Weekly value</th><th>Status</th><th></th></tr></thead>
+          <tbody id="tableBBody"></tbody>
+          <tfoot><tr class="tfoot"><td colspan="2">Realistic cash needed this week</td><td class="num" id="totalBCash">R0.00</td><td colspan="2"></td></tr></tfoot>
+        </table>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn secondary small" id="addRowB">+ Add item</button>
+        <button class="btn small" id="logRealisticShop">Log this as an expense today</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= MONTHLY OVERVIEW ================= -->
+  <section class="tab" id="tab-monthly">
+    <div class="card">
+      <h2>Money in and out, by week</h2>
+      <div class="hint">Built automatically from your Audit Trail. Weeks are grouped by calendar day: 1&ndash;7, 8&ndash;14, 15&ndash;21, 22&ndash;28, 29+.</div>
+      <div id="monthlyTables"></div>
+    </div>
+  </section>
+
+  <!-- ================= AUDIT TRAIL ================= -->
+  <section class="tab" id="tab-audit">
+    <div class="card">
+      <h2 id="formTitle">Add a transaction</h2>
+      <form id="txForm">
+        <div class="formGrid">
+          <div class="field"><label for="txDate">Date</label><input type="date" id="txDate" required></div>
+          <div class="field"><label for="txType">Type</label>
+            <select id="txType"><option value="in">Money in</option><option value="out">Money out</option></select>
+          </div>
+          <div class="field"><label for="txAmount">Amount (R)</label><input type="number" id="txAmount" min="0.01" step="0.01" placeholder="0.00"></div>
+          <div class="field"><label for="txCategory">Category</label>
+            <select id="txCategory">
+              <option>Groceries</option><option>Salary / Income</option><option>Transport</option>
+              <option>Bills &amp; Rent</option><option>Entertainment</option><option>Health</option>
+              <option>Savings / Debt</option><option>Other</option>
+            </select>
+          </div>
+          <div class="field"><label for="txNote">Note (optional)</label><input type="text" class="txNote" id="txNote" placeholder="e.g. Checkers shop"></div>
+          <div class="field">
+            <button type="submit" class="btn" id="txSubmitBtn">Add transaction</button>
+          </div>
+          <div class="field" id="cancelEditWrap" style="display:none;">
+            <button type="button" class="btn secondary" id="cancelEdit">Cancel edit</button>
+          </div>
+        </div>
+        <div id="formError"></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>All transactions</h2>
+      <div class="filterRow">
+        <div class="field"><label for="filterMonth">Month</label><select id="filterMonth"><option value="all">All months</option></select></div>
+        <div class="field"><label for="filterSearch">Search note / category</label><input type="text" id="filterSearch" placeholder="Type to filter…"></div>
+      </div>
+      <div class="tableScroll ledgerLines">
+        <table id="auditTable">
+          <thead><tr><th>Date</th><th>Type</th><th class="num">Amount</th><th>Category</th><th>Note</th><th class="num">Balance after</th><th></th></tr></thead>
+          <tbody id="auditBody"></tbody>
+        </table>
+      </div>
+      <div class="emptyState" id="auditEmpty" style="display:none;">No transactions match. Try a different filter, or add your first transaction above.</div>
+    </div>
+  </section>
+
+  <footer>Everything you enter is saved in this browser only — no accounts, no servers, no one else can see it. &nbsp;·&nbsp; <a href="privacy.html" style="color:var(--ink-soft);">Privacy policy</a></footer>
+</div>
+
+<script>
+/* =====================================================================
+   DATA
+===================================================================== */
+const STORAGE_KEY = 'ledgerBudgetData_v1';
+const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONTHS_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+const SEED_BUDGET_A = [];
+
+const SEED_BUDGET_B = [];
+
+const SEED_TRANSACTIONS = [];
+
+function defaultData(){
+  return {
+    budgetA: JSON.parse(JSON.stringify(SEED_BUDGET_A)),
+    budgetB: JSON.parse(JSON.stringify(SEED_BUDGET_B)),
+    transactions: JSON.parse(JSON.stringify(SEED_TRANSACTIONS))
+  };
+}
+
+let STORAGE_OK = true;
+function storageAvailable(){
+  try{
+    localStorage.setItem('__t','1');
+    localStorage.removeItem('__t');
+    return true;
+  }catch(e){ return false; }
+}
+
+function loadData(){
+  STORAGE_OK = storageAvailable();
+  if(!STORAGE_OK){
+    document.getElementById('storageBanner').style.display='block';
+    document.getElementById('storageBanner').innerHTML =
+      "This page can't save to this browser right now, so changes won't be kept once you leave. " +
+      "If you're viewing this inside Claude, download the file first and open it directly in Chrome, Firefox, Edge or Safari — saving works normally there.";
+    return defaultData();
+  }
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      if(parsed && Array.isArray(parsed.transactions)) return parsed;
+    }
+  }catch(e){ /* fall through to default */ }
+  return defaultData();
+}
+
+let DATA = loadData();
+
+function saveData(){
+  if(!STORAGE_OK) return;
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(DATA));
+    document.getElementById('saveErrorBanner').style.display='none';
+    const el = document.getElementById('savedAt');
+    el.textContent = 'Saved ' + nowTimeStr();
+  }catch(e){
+    const b = document.getElementById('saveErrorBanner');
+    b.style.display='block';
+    b.textContent = "Your last change could not be saved on this device. Export a backup so you don't lose it.";
+  }
+}
+
+function nowTimeStr(){
+  const d = new Date();
+  return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
+
+function newId(prefix){
+  return prefix + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+}
+
+/* =====================================================================
+   HELPERS
+===================================================================== */
+function esc(s){
+  return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtMoney(n){
+  n = Number(n)||0;
+  const neg = n < -0.0001;
+  n = Math.abs(n);
+  let s = n.toFixed(2);
+  let parts = s.split('.');
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return (neg?'-':'') + 'R' + parts[0] + '.' + parts[1];
+}
+function todayStr(){
+  const d = new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function fmtDate(d){
+  const [y,m,day] = d.split('-').map(Number);
+  return day+' '+MONTHS_SHORT[m-1]+' '+y;
+}
+function monthKey(d){ return d.slice(0,7); }
+function monthLabel(key){
+  const [y,m] = key.split('-').map(Number);
+  return MONTHS_LONG[m-1]+' '+y;
+}
+function weekOfMonth(d){
+  const day = Number(d.slice(8,10));
+  if(day<=7) return 1;
+  if(day<=14) return 2;
+  if(day<=21) return 3;
+  if(day<=28) return 4;
+  return 5;
+}
+
+/* =====================================================================
+   CORE CALCULATIONS  (single source of truth: DATA.transactions)
+===================================================================== */
+function computeSavings(){
+  const sorted = [...DATA.transactions].sort((a,b)=>
+    a.date < b.date ? -1 : a.date > b.date ? 1 : 0
+  );
+  let totalIn=0, totalOut=0, running=0;
+  const balanceById = {};
+  sorted.forEach(t=>{
+    if(t.type==='in'){ totalIn += t.amount; running += t.amount; }
+    else { totalOut += t.amount; running -= t.amount; }
+    balanceById[t.id] = running;
+  });
+  return {totalIn, totalOut, net: totalIn - totalOut, balanceById};
+}
+
+function computeMonthly(){
+  const map = {};
+  DATA.transactions.forEach(t=>{
+    const mk = monthKey(t.date);
+    if(!map[mk]){
+      map[mk] = {weeks:[{in:0,out:0},{in:0,out:0},{in:0,out:0},{in:0,out:0},{in:0,out:0}], totalIn:0, totalOut:0};
+    }
+    const w = weekOfMonth(t.date) - 1;
+    if(t.type==='in'){ map[mk].weeks[w].in += t.amount; map[mk].totalIn += t.amount; }
+    else { map[mk].weeks[w].out += t.amount; map[mk].totalOut += t.amount; }
+  });
+  return map;
+}
+
+function totalA(){ return DATA.budgetA.reduce((s,i)=>s+(Number(i.cost)||0),0); }
+function totalBCash(){ return DATA.budgetB.filter(i=>i.status==='cash').reduce((s,i)=>s+(Number(i.weekly)||0),0); }
+
+/* =====================================================================
+   RENDER: header balance pill
+===================================================================== */
+function renderHeaderBalance(){
+  const {net} = computeSavings();
+  const el = document.getElementById('headerBalance');
+  el.textContent = fmtMoney(net);
+  el.className = 'amount ' + (net < 0 ? 'neg' : 'pos');
+  document.querySelector('.balancePill .label').textContent = net < 0 ? 'Total in debt' : 'Total saved';
+}
+
+/* =====================================================================
+   RENDER: dashboard
+===================================================================== */
+function renderDashboard(){
+  const {totalIn, totalOut, net} = computeSavings();
+  const thisMonthKey = monthKey(todayStr());
+  const monthly = computeMonthly();
+  const thisMonth = monthly[thisMonthKey] || {totalIn:0, totalOut:0};
+  const thisMonthNet = thisMonth.totalIn - thisMonth.totalOut;
+  const count = DATA.transactions.length;
+
+  const dates = DATA.transactions.map(t=>t.date).sort();
+  const since = dates.length ? fmtDate(dates[0]) : '—';
+
+  document.getElementById('dashStats').innerHTML = `
+    <div class="statCard">
+      <div class="label">Total money in</div>
+      <div class="val green">${fmtMoney(totalIn)}</div>
+    </div>
+    <div class="statCard">
+      <div class="label">Total money out</div>
+      <div class="val red">${fmtMoney(totalOut)}</div>
+    </div>
+    <div class="statCard">
+      <div class="label">This month's net</div>
+      <div class="val ${thisMonthNet<0?'red':'green'}">${fmtMoney(thisMonthNet)}</div>
+    </div>
+    <div class="statCard">
+      <div class="label">Transactions logged</div>
+      <div class="val">${count}</div>
+    </div>
+  `;
+  const hintEls = document.querySelectorAll('#tab-dashboard .hint');
+  if(hintEls[0]) hintEls[0].textContent = count
+    ? `Your total saved is every rand that's come in, minus every rand that's gone out, since ${since}.`
+    : `Your total saved is every rand that's come in, minus every rand that's gone out. Add a transaction in the Audit Trail to get started.`;
+
+  renderMonthlyChart(monthly);
+}
+
+function renderMonthlyChart(monthly){
+  const keys = Object.keys(monthly).sort();
+  const host = document.getElementById('monthlyChart');
+  if(!keys.length){
+    host.innerHTML = '<div class="emptyState">No transactions yet — your monthly trend will appear here once you add some.</div>';
+    return;
+  }
+  const nets = keys.map(k => monthly[k].totalIn - monthly[k].totalOut);
+  const maxAbs = Math.max(10, ...nets.map(n=>Math.abs(n)));
+  const chartH = 170, midY = chartH/2, barMaxH = 75, barW = 34, gap = 18;
+  const width = keys.length * (barW+gap) + gap;
+
+  let bars = '';
+  keys.forEach((k,i)=>{
+    const net = nets[i];
+    const h = Math.max(2, Math.abs(net)/maxAbs * barMaxH);
+    const x = gap + i*(barW+gap);
+    const y = net >= 0 ? midY - h : midY;
+    const color = net >= 0 ? 'var(--green)' : 'var(--red)';
+    const label = MONTHS_SHORT[Number(k.split('-')[1])-1];
+    bars += `<rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="3" fill="${color}"></rect>`;
+    bars += `<text x="${x+barW/2}" y="${chartH+16}" text-anchor="middle" font-size="11" fill="var(--ink-soft)" font-family="system-ui,sans-serif">${label}</text>`;
+    bars += `<text x="${x+barW/2}" y="${net>=0 ? y-6 : y+h+14}" text-anchor="middle" font-size="10.5" fill="${color}" font-family="Consolas,monospace">${net<0?'-':''}${Math.round(Math.abs(net))}</text>`;
+  });
+
+  host.innerHTML = `<svg viewBox="0 0 ${width} ${chartH+28}" width="100%" height="${chartH+28}" style="max-width:${width}px;">
+    <line x1="0" y1="${midY}" x2="${width}" y2="${midY}" stroke="var(--border)" stroke-width="1"></line>
+    ${bars}
+  </svg>`;
+}
+
+/* =====================================================================
+   RENDER: weekly plan (budget A + B), with inline editing
+===================================================================== */
+function renderWeeklyPlan(){
+  const bodyA = document.getElementById('tableABody');
+  bodyA.innerHTML = DATA.budgetA.map(item => `
+    <tr data-id="${item.id}" data-table="A">
+      <td><input class="itemName" data-field="name" value="${esc(item.name)}"></td>
+      <td><input class="itemUnit" data-field="unit" value="${esc(item.unit)}"></td>
+      <td class="num"><input class="itemCost" type="number" min="0" step="0.01" data-field="cost" value="${item.cost}"></td>
+      <td><button class="iconBtn delRow" title="Remove item">✕</button></td>
+    </tr>
+  `).join('');
+  document.getElementById('totalA').textContent = fmtMoney(totalA());
+
+  const bodyB = document.getElementById('tableBBody');
+  bodyB.innerHTML = DATA.budgetB.map(item => `
+    <tr data-id="${item.id}" data-table="B">
+      <td><input class="itemName" data-field="name" value="${esc(item.name)}"></td>
+      <td><input class="itemUnit" data-field="unit" value="${esc(item.unit)}"></td>
+      <td class="num"><input class="itemCost" type="number" min="0" step="0.01" data-field="weekly" value="${item.weekly}"></td>
+      <td>
+        <select data-field="status">
+          <option value="cash" ${item.status==='cash'?'selected':''}>Cash needed</option>
+          <option value="home" ${item.status==='home'?'selected':''}>Stocked at home</option>
+          <option value="none" ${item.status==='none'?'selected':''}>Not counted</option>
+        </select>
+      </td>
+      <td><button class="iconBtn delRow" title="Remove item">✕</button></td>
+    </tr>
+  `).join('');
+  document.getElementById('totalBCash').textContent = fmtMoney(totalBCash());
+}
+
+function wireWeeklyPlanEvents(){
+  document.getElementById('tableABody').addEventListener('input', e=>{
+    const row = e.target.closest('tr'); if(!row) return;
+    const item = DATA.budgetA.find(i=>i.id===row.dataset.id); if(!item) return;
+    const field = e.target.dataset.field;
+    item[field] = field==='cost' ? (parseFloat(e.target.value)||0) : e.target.value;
+    document.getElementById('totalA').textContent = fmtMoney(totalA());
+    saveData();
+  });
+  document.getElementById('tableABody').addEventListener('click', e=>{
+    if(!e.target.classList.contains('delRow')) return;
+    const row = e.target.closest('tr');
+    DATA.budgetA = DATA.budgetA.filter(i=>i.id!==row.dataset.id);
+    saveData(); renderWeeklyPlan();
+  });
+  document.getElementById('addRowA').addEventListener('click', ()=>{
+    DATA.budgetA.push({id:newId('a'), name:'New item', unit:'', cost:0});
+    saveData(); renderWeeklyPlan();
+  });
+
+  document.getElementById('tableBBody').addEventListener('input', e=>{
+    const row = e.target.closest('tr'); if(!row) return;
+    const item = DATA.budgetB.find(i=>i.id===row.dataset.id); if(!item) return;
+    const field = e.target.dataset.field;
+    item[field] = field==='weekly' ? (parseFloat(e.target.value)||0) : e.target.value;
+    document.getElementById('totalBCash').textContent = fmtMoney(totalBCash());
+    saveData();
+  });
+  document.getElementById('tableBBody').addEventListener('change', e=>{
+    if(e.target.dataset.field !== 'status') return;
+    const row = e.target.closest('tr');
+    const item = DATA.budgetB.find(i=>i.id===row.dataset.id); if(!item) return;
+    item.status = e.target.value;
+    document.getElementById('totalBCash').textContent = fmtMoney(totalBCash());
+    saveData();
+  });
+  document.getElementById('tableBBody').addEventListener('click', e=>{
+    if(!e.target.classList.contains('delRow')) return;
+    const row = e.target.closest('tr');
+    DATA.budgetB = DATA.budgetB.filter(i=>i.id!==row.dataset.id);
+    saveData(); renderWeeklyPlan();
+  });
+  document.getElementById('addRowB').addEventListener('click', ()=>{
+    DATA.budgetB.push({id:newId('b'), name:'New item', unit:'', weekly:0, status:'cash'});
+    saveData(); renderWeeklyPlan();
+  });
+
+  document.getElementById('logFullShop').addEventListener('click', ()=>{
+    addTransaction({date:todayStr(), type:'out', amount:totalA(), category:'Groceries', note:'Weekly grocery shop (full list)'});
+    goToTab('audit');
+  });
+  document.getElementById('logRealisticShop').addEventListener('click', ()=>{
+    addTransaction({date:todayStr(), type:'out', amount:totalBCash(), category:'Groceries', note:'Weekly grocery shop (realistic budget)'});
+    goToTab('audit');
+  });
+}
+
+/* =====================================================================
+   RENDER: monthly overview
+===================================================================== */
+function renderMonthly(){
+  const monthly = computeMonthly();
+  const keys = Object.keys(monthly).sort();
+  const host = document.getElementById('monthlyTables');
+  if(!keys.length){
+    host.innerHTML = '<div class="emptyState">No transactions yet. Add one in the Audit Trail tab and your weekly and monthly totals will appear here automatically.</div>';
+    return;
+  }
+  let grandIn=0, grandOut=0;
+  let html = keys.map(k=>{
+    const m = monthly[k];
+    grandIn += m.totalIn; grandOut += m.totalOut;
+    const net = m.totalIn - m.totalOut;
+    const rows = m.weeks.map((w,i)=>{
+      const ranges = ['1–7','8–14','15–21','22–28','29+'];
+      const wnet = w.in - w.out;
+      return `<tr>
+        <td>Week ${i+1} <span style="color:var(--ink-soft);font-size:12px;">(${ranges[i]})</span></td>
+        <td class="num green-text">${fmtMoney(w.in)}</td>
+        <td class="num red-text">${fmtMoney(w.out)}</td>
+        <td class="num ${wnet<0?'red-text':'green-text'}">${fmtMoney(wnet)}</td>
+      </tr>`;
+    }).join('');
+    return `<div class="monthCard">
+      <h3>${monthLabel(k)} <span class="net ${net<0?'red-text':'green-text'}">${fmtMoney(net)}</span></h3>
+      <div class="tableScroll">
+        <table>
+          <thead><tr><th>Week</th><th class="num">In</th><th class="num">Out</th><th class="num">Net</th></tr></thead>
+          <tbody>${rows}</tbody>
+          <tfoot><tr class="tfoot"><td>Month total</td><td class="num green-text">${fmtMoney(m.totalIn)}</td><td class="num red-text">${fmtMoney(m.totalOut)}</td><td class="num ${net<0?'red-text':'green-text'}">${fmtMoney(net)}</td></tr></tfoot>
+        </table>
+      </div>
+    </div>`;
+  }).join('');
+
+  const grandNet = grandIn - grandOut;
+  html += `<div class="card" style="background:var(--paper);box-shadow:none;">
+    <h3 style="margin-bottom:8px;">Grand total, all months</h3>
+    <div class="statRow">
+      <div class="statCard"><div class="label">In</div><div class="val green">${fmtMoney(grandIn)}</div></div>
+      <div class="statCard"><div class="label">Out</div><div class="val red">${fmtMoney(grandOut)}</div></div>
+      <div class="statCard"><div class="label">Net</div><div class="val ${grandNet<0?'red':'green'}">${fmtMoney(grandNet)}</div></div>
+    </div>
+  </div>`;
+
+  host.innerHTML = html;
+}
+
+/* =====================================================================
+   AUDIT TRAIL: data ops
+===================================================================== */
+let editingId = null;
+let auditMonthFilter = 'all';
+let auditSearch = '';
+
+function addTransaction(tx){
+  DATA.transactions.push({id:newId('t'), ...tx});
+  saveData();
+  renderAll();
+}
+
+function updateTransaction(id, fields){
+  const t = DATA.transactions.find(t=>t.id===id);
+  if(!t) return;
+  Object.assign(t, fields);
+  saveData();
+  renderAll();
+}
+
+function deleteTransaction(id){
+  const t = DATA.transactions.find(t=>t.id===id);
+  if(!t) return;
+  const ok = confirm(`Delete this ${t.type==='in'?'income':'expense'} of ${fmtMoney(t.amount)} on ${fmtDate(t.date)}? This can't be undone.`);
+  if(!ok) return;
+  DATA.transactions = DATA.transactions.filter(t=>t.id!==id);
+  if(editingId===id) resetForm();
+  saveData();
+  renderAll();
+}
+
+function populateMonthFilter(){
+  const sel = document.getElementById('filterMonth');
+  const keys = [...new Set(DATA.transactions.map(t=>monthKey(t.date)))].sort().reverse();
+  const current = sel.value;
+  sel.innerHTML = '<option value="all">All months</option>' +
+    keys.map(k=>`<option value="${k}">${monthLabel(k)}</option>`).join('');
+  if(keys.includes(current)) sel.value = current;
+}
+
+function renderAudit(){
+  populateMonthFilter();
+  document.getElementById('filterMonth').value = auditMonthFilter;
+  const {balanceById} = computeSavings();
+
+  let rows = [...DATA.transactions];
+  if(auditMonthFilter !== 'all') rows = rows.filter(t=>monthKey(t.date)===auditMonthFilter);
+  if(auditSearch.trim()){
+    const q = auditSearch.trim().toLowerCase();
+    rows = rows.filter(t => (t.note||'').toLowerCase().includes(q) || (t.category||'').toLowerCase().includes(q));
+  }
+  rows.sort((a,b)=> a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
+
+  const body = document.getElementById('auditBody');
+  const empty = document.getElementById('auditEmpty');
+  if(!rows.length){
+    body.innerHTML = '';
+    empty.style.display = 'block';
+  }else{
+    empty.style.display = 'none';
+    body.innerHTML = rows.map(t=>{
+      const bal = balanceById[t.id] ?? 0;
+      return `<tr data-id="${t.id}">
+        <td>${fmtDate(t.date)}</td>
+        <td><span class="badge ${t.type}">${t.type==='in'?'In':'Out'}</span></td>
+        <td class="num ${t.type==='in'?'green-text':'red-text'}">${t.type==='in'?'+':'-'}${fmtMoney(t.amount)}</td>
+        <td>${esc(t.category||'')}</td>
+        <td>${esc(t.note||'')}</td>
+        <td class="num ${bal<0?'red-text':'green-text'}">${fmtMoney(bal)}</td>
+        <td style="white-space:nowrap;">
+          <button class="iconBtn edit editRow" title="Edit">✎</button>
+          <button class="iconBtn delRow" title="Delete">✕</button>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+}
+
+function wireAuditEvents(){
+  document.getElementById('auditBody').addEventListener('click', e=>{
+    const row = e.target.closest('tr'); if(!row) return;
+    const id = row.dataset.id;
+    if(e.target.classList.contains('delRow')) deleteTransaction(id);
+    if(e.target.classList.contains('editRow')) startEdit(id);
+  });
+  document.getElementById('filterMonth').addEventListener('change', e=>{
+    auditMonthFilter = e.target.value; renderAudit();
+  });
+  document.getElementById('filterSearch').addEventListener('input', e=>{
+    auditSearch = e.target.value; renderAudit();
+  });
+}
+
+function startEdit(id){
+  const t = DATA.transactions.find(t=>t.id===id);
+  if(!t) return;
+  editingId = id;
+  document.getElementById('txDate').value = t.date;
+  document.getElementById('txType').value = t.type;
+  document.getElementById('txAmount').value = t.amount;
+  document.getElementById('txCategory').value = t.category || 'Other';
+  document.getElementById('txNote').value = t.note || '';
+  document.getElementById('formTitle').textContent = 'Edit transaction';
+  document.getElementById('txSubmitBtn').textContent = 'Save changes';
+  document.getElementById('cancelEditWrap').style.display = '';
+  goToTab('audit');
+  document.getElementById('txForm').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function resetForm(){
+  editingId = null;
+  document.getElementById('txForm').reset();
+  document.getElementById('txDate').value = todayStr();
+  document.getElementById('formTitle').textContent = 'Add a transaction';
+  document.getElementById('txSubmitBtn').textContent = 'Add transaction';
+  document.getElementById('cancelEditWrap').style.display = 'none';
+  document.getElementById('formError').textContent = '';
+}
+
+function wireForm(){
+  document.getElementById('txDate').value = todayStr();
+  document.getElementById('txForm').addEventListener('submit', e=>{
+    e.preventDefault();
+    const date = document.getElementById('txDate').value;
+    const type = document.getElementById('txType').value;
+    const amount = parseFloat(document.getElementById('txAmount').value);
+    const category = document.getElementById('txCategory').value;
+    const note = document.getElementById('txNote').value.trim();
+    const errEl = document.getElementById('formError');
+
+    if(!date){ errEl.textContent = 'Please choose a date.'; return; }
+    if(!amount || amount <= 0){ errEl.textContent = 'Enter an amount greater than zero.'; return; }
+    errEl.textContent = '';
+
+    if(editingId){
+      updateTransaction(editingId, {date, type, amount, category, note});
+    }else{
+      addTransaction({date, type, amount, category, note});
+    }
+    resetForm();
+  });
+  document.getElementById('cancelEdit').addEventListener('click', resetForm);
+}
+
+/* =====================================================================
+   TABS
+===================================================================== */
+function goToTab(name){
+  document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('active', b.dataset.tab===name));
+  document.querySelectorAll('section.tab').forEach(s=>s.classList.toggle('active', s.id==='tab-'+name));
+  if(name==='dashboard') renderDashboard();
+  if(name==='weekly') renderWeeklyPlan();
+  if(name==='monthly') renderMonthly();
+  if(name==='audit') renderAudit();
+}
+
+function wireTabs(){
+  document.querySelectorAll('nav.tabs button').forEach(b=>{
+    b.addEventListener('click', ()=>goToTab(b.dataset.tab));
+  });
+}
+
+/* =====================================================================
+   EXPORT / IMPORT / CLEAR
+===================================================================== */
+function wireDataActions(){
+  document.getElementById('btnExport').addEventListener('click', ()=>{
+    const blob = new Blob([JSON.stringify(DATA, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'budget-backup-' + todayStr() + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('btnImportTrigger').addEventListener('click', ()=>{
+    document.getElementById('fileImport').click();
+  });
+  document.getElementById('fileImport').addEventListener('change', e=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try{
+        const parsed = JSON.parse(ev.target.result);
+        if(!Array.isArray(parsed.transactions) || !Array.isArray(parsed.budgetA) || !Array.isArray(parsed.budgetB)){
+          alert("That file doesn't look like a valid backup.");
+          return;
+        }
+        const ok = confirm('This will replace everything currently in the app with the contents of this backup. Continue?');
+        if(!ok) return;
+        DATA = parsed;
+        saveData();
+        resetForm();
+        renderAll();
+        alert('Backup restored.');
+      }catch(err){
+        alert("Couldn't read that file. Make sure it's a backup exported from this app.");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+
+  document.getElementById('btnClear').addEventListener('click', ()=>{
+    const ok = confirm("This will permanently erase all transactions and budget items in this browser. Export a backup first if you might want this data again. Continue?");
+    if(!ok) return;
+    DATA = {budgetA:[], budgetB:[], transactions:[]};
+    saveData();
+    resetForm();
+    renderAll();
+  });
+}
+
+/* =====================================================================
+   INIT
+===================================================================== */
+function renderAll(){
+  renderHeaderBalance();
+  const activeTab = document.querySelector('nav.tabs button.active');
+  goToTab(activeTab ? activeTab.dataset.tab : 'dashboard');
+}
+
+function init(){
+  wireTabs();
+  wireWeeklyPlanEvents();
+  wireAuditEvents();
+  wireForm();
+  wireDataActions();
+  resetForm();
+  renderAll();
+}
+
+init();
+
+/* Register the service worker so the app installs cleanly and works
+   offline once hosted over HTTPS. Guarded so it does nothing (and never
+   throws) when opened as a local file or inside a preview sandbox. */
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('service-worker.js').catch(() => {});
+  });
+}
+
+
+
+</script>
+</body>
+</html>
